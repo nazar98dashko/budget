@@ -338,7 +338,7 @@ function parseRaw(raw){raw=String(raw||'').replace(/ | /g,' ');
   return {amt:Math.abs(amt),shop}}
 function payOpen(){const q=new URLSearchParams(location.search);if(!q.has('pay')&&!q.has('raw'))return;
   let a=parseAmt(q.get('pay')),sh=(q.get('shop')||'').trim();
-  if(q.has('raw')){const r=parseRaw(q.get('raw'));a=a||r.amt;sh=sh||r.shop;$('payRaw').textContent='Отримано: '+q.get('raw')}else $('payRaw').textContent='';
+  if(q.has('raw')){const r=parseRaw(q.get('raw'));if(a){sh=sh||String(q.get('raw')).trim()}else{a=r.amt;sh=sh||r.shop}$('payRaw').textContent='Отримано: '+q.get('raw')}else $('payRaw').textContent='';
   $('payAmt').value=a||'';$('payShop').value=sh;$('payMsg').textContent='';paySel=null;payRender();
   $('ov').hidden=true;$('pay').hidden=false}
 const payClose=()=>{$('pay').hidden=true;history.replaceState(null,'',location.pathname);setTimeout(checkOver,300)};
