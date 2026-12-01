@@ -178,7 +178,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const fmt=n=>Math.round(n).toLocaleString('uk-UA').replace(/ |,/g,' ')+' ₴';
 const MN=['Січень','Лютий','Березень','Квітень','Травень','Червень','Липень','Серпень','Вересень','Жовтень','Листопад','Грудень'];
 const TYPES={need:'Потреби',want:'Бажання',save:'Відкладання'};
-const PAL=['#8fd3ff','#ffcf6e','#ff9fb8','#b9a6ff','#ff9e5e','#9be37a','#5ec8c0','#a8b3c4','#f6a6ff','#ffe9a8','#7ef0c0'];
+const PAL=['#4dabf7','#ffd43b','#3bc9db','#a47148','#ff922b','#e64980','#9775fa','#fa5252','#a9e34b','#12b886','#868e96','#f783ff','#fff3bf','#51cf66','#b2f2bb','#5c7cfa','#fcc2d7','#d0bfff','#a5d8ff','#e599f7','#ffa94d','#63e6be','#ffc9c9','#91a7ff'];
 const iso=d=>`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
 let plan=null,txs=[],month=iso(new Date()).slice(0,7),kind='exp',sel=null,chan=null;
 $('date').value=iso(new Date());
@@ -186,6 +186,7 @@ const show=v=>{['loginView','denyView','appView'].forEach(x=>$(x).hidden=x!==v)}
 const cats=()=>(plan&&plan.categories)||[];
 const incs=()=>(plan&&plan.incomes)||[];
 const catOf=id=>cats().find(c=>c.id===id)||{name:'Інше',color:'#a8b3c4',type:'want',id};
+const freeColor=()=>{const used=new Set([...cats().map(c=>String(c.color).toLowerCase()),...[...document.querySelectorAll('#edCats .ed')].map(r=>String(r.dataset.color).toLowerCase())]);const f=PAL.find(c=>!used.has(c));if(f)return f;let h=(used.size*137.508)%360;return 'hsl('+Math.round(h)+',75%,68%)'};
 const nid=()=>'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5);
 const who=a=>a==='claude'?'Claude':a&&a.includes('@')?a.split('@')[0]:'';
 
@@ -235,7 +236,7 @@ function render(){
 const edCatRow=c=>`<div class="ed" data-id="${esc(c.id)}" data-color="${esc(c.color)}"><input class="n" value="${esc(c.name)}" aria-label="Назва"><input class="p" type="number" min="0" value="${esc(c.plan||'')}" placeholder="0" aria-label="Ліміт"><select class="ty" aria-label="Тип">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${c.type===k?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="rm" aria-label="Видалити">×</button></div>`;
 const edIncRow=i=>`<div class="ed" style="grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto" data-id="${esc(i.id)}"><input class="n" value="${esc(i.name)}" aria-label="Джерело"><input class="p" type="number" min="0" value="${esc(i.amount||'')}" placeholder="0" aria-label="Сума"><button type="button" class="rm" aria-label="Видалити">×</button></div>`;
 $('planbox').addEventListener('toggle',()=>{if($('planbox').open){$('edCats').innerHTML=cats().map(edCatRow).join('');$('edInc').innerHTML=incs().map(edIncRow).join('')}});
-$('addCat').onclick=()=>$('edCats').insertAdjacentHTML('beforeend',edCatRow({id:nid(),name:'',plan:'',type:'want',color:PAL[cats().length%PAL.length]}));
+$('addCat').onclick=()=>$('edCats').insertAdjacentHTML('beforeend',edCatRow({id:nid(),name:'',plan:'',type:'want',color:freeColor()}));
 $('addInc').onclick=()=>$('edInc').insertAdjacentHTML('beforeend',edIncRow({id:nid(),name:'',amount:''}));
 document.addEventListener('click',e=>{const r=e.target.closest('.rm');if(r)r.parentElement.remove()});
 $('savePlan').onclick=async()=>{
@@ -249,7 +250,7 @@ $('chips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $('newAdd').onclick=async()=>{
   const name=$('newName').value.trim();if(!name||!plan)return;
   const id=nid();const p=JSON.parse(JSON.stringify(plan));
-  if(kind==='exp')p.categories=(p.categories||[]).concat({id,name,plan:0,type:'want',color:PAL[(p.categories||[]).length%PAL.length]});
+  if(kind==='exp')p.categories=(p.categories||[]).concat({id,name,plan:0,type:'want',color:freeColor()});
   else p.incomes=(p.incomes||[]).concat({id,name,amount:0});
   try{await savePlanData(p);sel=id;$('newName').value='';$('newRow').hidden=true;$('msg').textContent='Додано: '+name;render()}catch(er){$('msg').textContent='Не вдалося додати'}
 };
