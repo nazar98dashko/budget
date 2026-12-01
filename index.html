@@ -96,7 +96,17 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
 .login .row{display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .err{color:var(--pink)}
 .ov{position:fixed;inset:0;z-index:20;display:flex;align-items:center;justify-content:center;padding:16px;background:rgba(5,18,34,.72)}
-.ovb{background:var(--panel);border:1px solid var(--pink);border-radius:18px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.ovb{background:var(--panel);border:2px solid var(--pink);border-radius:18px;padding:24px;max-width:420px;width:100%;box-shadow:0 10px 40px rgba(0,0,0,.45)}
+.ov.red .ovb{border-color:#ff3b5c;box-shadow:0 0 0 1px #ff3b5c,0 0 28px 4px rgba(255,59,92,.65),0 0 70px 10px rgba(255,59,92,.3);animation:glowR 1.6s ease-in-out infinite alternate}
+.ov.yellow .ovb{border-color:#ffd43b;box-shadow:0 0 0 1px #ffd43b,0 0 28px 4px rgba(255,212,59,.55),0 0 70px 10px rgba(255,212,59,.25);animation:glowY 1.6s ease-in-out infinite alternate}
+.ov.red{background:rgba(40,6,16,.72)}
+.ov.yellow{background:rgba(36,28,4,.66)}
+.ov.yellow .go{background:#ffd43b;border-color:#ffd43b;color:#2b2200}
+.ov.red .go{background:#ff3b5c;border-color:#ff3b5c;color:#fff}
+.warn{color:#ffd43b;font-size:22px;font-weight:300}
+@keyframes glowR{from{box-shadow:0 0 0 1px #ff3b5c,0 0 18px 2px rgba(255,59,92,.5),0 0 50px 6px rgba(255,59,92,.2)}to{box-shadow:0 0 0 1px #ff3b5c,0 0 34px 6px rgba(255,59,92,.8),0 0 90px 14px rgba(255,59,92,.35)}}
+@keyframes glowY{from{box-shadow:0 0 0 1px #ffd43b,0 0 18px 2px rgba(255,212,59,.45),0 0 50px 6px rgba(255,212,59,.18)}to{box-shadow:0 0 0 1px #ffd43b,0 0 34px 6px rgba(255,212,59,.75),0 0 90px 14px rgba(255,212,59,.3)}}
+@media(prefers-reduced-motion:reduce){.ov .ovb{animation:none}}
 .ovi{font-size:44px;line-height:1}
 .ovb h2{margin:10px 0 14px;font-size:24px}
 .ovr{border-top:1px solid var(--line);padding:10px 0}
@@ -179,7 +189,7 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
   <div class="foot"><span class="note" id="who"></span><span class="note" id="status"></span><button type="button" class="logout">Вийти</button></div>
   <button class="fab" id="fab" type="button" aria-label="Додати запис">+</button>
   <div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT"><div class="ovb">
-    <div class="ovi">✋</div>
+    <div class="ovi" id="ovI">🚨</div>
     <h2 id="ovT">Ей, стоп! Ліміт перевищено</h2>
     <div id="ovList"></div>
     <p class="note" id="ovDays"></p>
@@ -293,30 +303,46 @@ $('addf').addEventListener('submit',async e=>{
 let ovShown=[],sessionEmail='';
 const pickW=a=>a[Math.floor(Math.random()*a.length)];
 function checkOver(){
+  if(!$('ov').hidden)return;
   const now=new Date(),cm=iso(now).slice(0,7);
   const by={};txs.forEach(t=>{if(t.kind==='exp'&&String(t.date||'').startsWith(cm))by[t.cat]=(by[t.cat]||0)+(+t.amount||0)});
-  let ack={};try{ack=JSON.parse(localStorage.getItem('ack:'+cm)||'{}')}catch(e){}
-  const list=cats().filter(c=>c.type!=='save'&&+c.plan>0&&(by[c.id]||0)>+c.plan).map(c=>({c,f:by[c.id],over:by[c.id]-c.plan})).filter(o=>o.over>(ack[o.c.id]||0));
-  if(!list.length||!$('ov').hidden)return;
-  ovShown=list;
+  const rd=k=>{try{return JSON.parse(localStorage.getItem(k+cm)||'{}')}catch(e){return {}}};
+  const ack=rd('ack:'),wack=rd('warn:');
+  const lim=cats().filter(c=>c.type!=='save'&&+c.plan>0);
+  const over=lim.filter(c=>(by[c.id]||0)>+c.plan).map(c=>({c,f:by[c.id],over:by[c.id]-c.plan})).filter(o=>o.over>(ack[o.c.id]||0));
+  const warn=lim.filter(c=>{const f=by[c.id]||0;return f>=0.75*c.plan&&f<=+c.plan&&!wack[c.id]}).map(c=>({c,f:by[c.id],left:c.plan-by[c.id]}));
+  const mode=over.length?'red':warn.length?'yellow':'';
+  if(!mode)return;
+  ovShown={mode,list:mode==='red'?over:warn};
   const me=(sessionEmail||'').toLowerCase(),people=(plan&&plan.people)||{};
-  const culprit=o=>{const rows=txs.filter(t=>t.kind==='exp'&&t.cat===o.c.id&&String(t.date||'').startsWith(cm)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
-    let s=0;for(const t of rows){s+=+t.amount||0;if(s>+o.c.plan)return String(t.author||'').toLowerCase()}return ''};
-  const whoLine=a=>{if(!a||a==='migrated')return '';
-    if(a==='claude'){const p=Object.values(people).find(x=>x.owner);return p?`${p.name} (через Claude) ${p.f?'перевищила':'перевищив'} 🎙️`:''}
-    const p=people[a];if(a===me)return `Це ти ${p&&p.f?'розігналась':'розігнався'}, між іншим 😏`;if(!p)return '';
-    return pickW([`Це ${p.name} ${p.f?'перевищила':'перевищив'} ліміт, офігєть 😱`,`${p.name} ${p.f?'розігналась':'розігнався'}! 🏎️`,`Ага, попався${p.f?'ла':''}, ${p.name} 👀`])};
-  $('ovList').innerHTML=list.map(o=>{const w=whoLine(culprit(o));return `<div class="ovr"><b>«${esc(o.c.name)}»</b>${fmt(o.f)} з ${fmt(o.c.plan)} — перебір <span class="neg">+${fmt(o.over)}</span>${w?`<div class="note" style="color:var(--ink);margin-top:4px">${esc(w)}</div>`:''}</div>`}).join('');
+  const culprit=(o,th)=>{const rows=txs.filter(t=>t.kind==='exp'&&t.cat===o.c.id&&String(t.date||'').startsWith(cm)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+    let s=0;for(const t of rows){s+=+t.amount||0;if(s>=th)return String(t.author||'').toLowerCase()}return ''};
+  const whoLine=(a,red)=>{if(!a||a==='migrated')return '';
+    if(a==='claude'){const p=Object.values(people).find(x=>x.owner);return p?`${p.name} (через Claude) ${red?(p.f?'перевищила':'перевищив'):(p.f?'розігналась':'розігнався')} 🎙️`:''}
+    const p=people[a];if(a===me)return red?`Це ти ${p&&p.f?'розігналась':'розігнався'}, між іншим 😏`:`Це ти так ${p&&p.f?'розігналась':'розігнався'}, між іншим 👀`;if(!p)return '';
+    return red?pickW([`Це ${p.name} ${p.f?'перевищила':'перевищив'} ліміт, офігєть 😱`,`${p.name} ${p.f?'розігналась':'розігнався'}! 🏎️`,`Ага, попався${p.f?'ла':''}, ${p.name} 👀`])
+      :pickW([`${p.name}, ${p.f?'подруго':'друже'}, гальмуй 🐢`,`Це ${p.name} так ${p.f?'розігналась':'розігнався'} 🏃`,`${p.name} ${p.f?'наближається':'наближається'} до ліміту, тримайте ${p.f?'її':'його'} 🫣`])};
+  const row=(o,red)=>{const w=whoLine(culprit(o,red?+o.c.plan+0.01:0.75*o.c.plan),red);const pct=Math.round(o.f/o.c.plan*100);
+    return `<div class="ovr"><b>«${esc(o.c.name)}»</b>${fmt(o.f)} з ${fmt(o.c.plan)} — ${red?`перебір <span class="neg">+${fmt(o.over)}</span>`:`вже ${pct}%, лишилось <span class="warn">${fmt(o.left)}</span>`}${w?`<div class="note" style="color:var(--ink);margin-top:4px">${esc(w)}</div>`:''}</div>`};
+  $('ovList').innerHTML=ovShown.list.map(o=>row(o,mode==='red')).join('');
   const last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=last-now.getDate();
-  const pick=a=>a[Math.floor(Math.random()*a.length)];
-  $('ovT').textContent=pick(['Ого, оце ти транжира! 💸','Ей, стоп! Заспокойся 😤','Хтось тут розігнався 🏎️','Гаманець тихо плаче 😭','Тормози, мажоре! 🛑','Опа, ліміт усьо 🙈','Шо, багаті стали? 🤑','Тихо-тихо, не гарячкуй 🧊']);
-  const tail=pick(['Хтось тут розігнався 😅','Успокойся, мажоре 😌','Гроші не на деревах ростуть, між іншим 🌳','Може, вистачить на сьогодні? 🙃','Кидай картку на полицю і повільно відходь 🫣','Бюджет просить пощади 🥲']);
-  $('ovDays').textContent=left>0?`А до кінця місяця ще ${left} ${left%10===1&&left%100!==11?'день':(left%10>=2&&left%10<=4&&(left%100<10||left%100>=20)?'дні':'днів')}. ${tail}`:`Сьогодні останній день місяця, тож майже встигли. ${tail}`;
-  $('ov').hidden=false;$('ovOk').focus();
+  const days=left>0?`До кінця місяця ще ${left} ${left%10===1&&left%100!==11?'день':(left%10>=2&&left%10<=4&&(left%100<10||left%100>=20)?'дні':'днів')}.`:'Сьогодні останній день місяця.';
+  if(mode==='red'){
+    $('ovI').textContent='🚨';
+    $('ovT').textContent=pickW(['Ого, оце ти транжира! 💸','Ей, стоп! Заспокойся 😤','Хтось тут розігнався 🏎️','Гаманець тихо плаче 😭','Тормози, мажоре! 🛑','Опа, ліміт усьо 🙈','Шо, багаті стали? 🤑','Ти шо, охуєв? 🤬','Все, приїхали 🚧']);
+    $('ovDays').textContent=days+' '+pickW(['Успокойся, мажоре 😌','Гроші не на деревах ростуть, між іншим 🌳','Може, вистачить на сьогодні? 🙃','Кидай картку на полицю і повільно відходь 🫣','Бюджет просить пощади 🥲','Охуєвший дурачок, ну ти даєш 🤡','Пішов нахуй, черв\'ячок, з такими витратами 🐛']);
+    $('ovOk').textContent=pickW(['Окей, пригальмую 🙈','Ну сорі 🥺','Більше не буду (брешу) 🤞']);
+  }else{
+    $('ovI').textContent='⚠️';
+    $('ovT').textContent=pickW(['Ого, чувак, притормози 🐢','Куди ти несешся? 🏃‍♂️💨','Обережно, ліміт на горизонті 🔭','Ще трохи — і все 😬','Повільніше, гонщику 🏁','Ей, полегше на поворотах 🎢']);
+    $('ovDays').textContent=days+' '+pickW(['Тому успокойся, дурачок 😌','Скоро буде боляче, май на увазі 🫠','Ти шо, охуєвший? Тримай себе в руках 🤨','Пішов нахуй, черв\'ячок, не розганяйся 🐛','Подумай двічі перед наступною покупкою 🤔','Ще не катастрофа, але вже пахне 👃']);
+    $('ovOk').textContent=pickW(['Зрозумів, гальмую 🐢','Окей, тримаю себе в руках 🤲','Та я ж трошки 🤏']);
+  }
+  $('ov').className='ov '+mode;$('ov').hidden=false;$('ovOk').focus();
 }
-$('ovOk').onclick=()=>{const cm=iso(new Date()).slice(0,7);let ack={};try{ack=JSON.parse(localStorage.getItem('ack:'+cm)||'{}')}catch(e){}
-  ovShown.forEach(o=>ack[o.c.id]=o.over);try{localStorage.setItem('ack:'+cm,JSON.stringify(ack))}catch(e){}
-  $('ov').hidden=true;};
+$('ovOk').onclick=()=>{const cm=iso(new Date()).slice(0,7);const k=ovShown.mode==='red'?'ack:':'warn:';let a={};try{a=JSON.parse(localStorage.getItem(k+cm)||'{}')}catch(e){}
+  ovShown.list.forEach(o=>a[o.c.id]=ovShown.mode==='red'?o.over:true);try{localStorage.setItem(k+cm,JSON.stringify(a))}catch(e){}
+  $('ov').hidden=true;setTimeout(checkOver,300)};
 $('cats').addEventListener('click',e=>{
   const rn=e.target.closest('[data-ren]');
   if(rn&&!e.target.closest('input')){const id=rn.dataset.ren,old=rn.dataset.name;
