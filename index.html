@@ -48,6 +48,9 @@ h2{font-size:20px;font-weight:600;margin:0 0 12px}
 .cat .nm i{width:12px;height:12px;border-radius:3px;flex:none}
 .cat .v{font-variant-numeric:tabular-nums;white-space:nowrap;text-align:right}
 .cat .v em{font-style:normal;color:var(--soft)}
+.lim{cursor:pointer;border-bottom:1px dashed var(--line);padding-bottom:1px}
+.lim:hover{color:var(--sky)}
+.lim input{width:7.5em;min-height:34px;font-size:15px;display:inline-block}
 .bar{grid-column:1/-1;position:relative;height:10px;background:var(--panel);border-radius:5px;margin-top:4px}
 .bar i{position:absolute;left:0;top:0;bottom:0;border-radius:5px}
 .bar.over i{background:var(--pink)!important}
@@ -223,7 +226,7 @@ function render(){
   const all=spent+saved||1;
   $('rule').innerHTML=[['need',50],['want',30],['save',20]].map(([k,t])=>`<div>${TYPES[k]}<b>${Math.round(tSum[k]/all*100)}%</b>орієнтир ${t}%</div>`).join('');
   $('cats').innerHTML=cats().map(c=>{const f=by[c.id]||0,p=+c.plan||0,over=p&&f>p&&c.type!=='save';const w=p?Math.min(f/p,1)*100:(f?100:0);
-    return `<div class="cat"><span class="nm"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span><span class="v">${fmt(f)} <em>/ ${p?fmt(p):'без ліміту'}</em></span><div class="bar ${over?'over':''}"><i style="width:${w}%;background:${esc(c.color)}"></i></div>${over?`<span class="note neg" style="grid-column:1/-1">понад план на ${fmt(f-p)}</span>`:''}</div>`}).join('');
+    return `<div class="cat"><span class="nm"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</span><span class="v">${fmt(f)} <em class="lim" data-lim="${esc(c.id)}" data-v="${p}" title="Натисни, щоб змінити ліміт">/ ${c.type==='save'?'ціль':'ліміт'} ${p?fmt(p):'—'} ✎</em></span><div class="bar ${over?'over':''}"><i style="width:${w}%;background:${esc(c.color)}"></i></div>${over?`<span class="note neg" style="grid-column:1/-1">понад план на ${fmt(f-p)}</span>`:''}</div>`}).join('');
   const list=kind==='exp'?cats():incs();
   if(!list.some(c=>c.id===sel))sel=list[0]&&list[0].id;
   $('chips').innerHTML=list.map(c=>`<button type="button" data-id="${esc(c.id)}" aria-pressed="${c.id===sel}">${kind==='exp'?`<i style="background:${esc(c.color)}"></i>`:''}${esc(c.name)}</button>`).join('')+`<button type="button" data-new="1">+ ${kind==='exp'?'Нова категорія':'Нове джерело'}</button>`;
@@ -268,6 +271,16 @@ $('addf').addEventListener('submit',async e=>{
   const r=await sb.from('tx').insert(t);
   if(r.error){$('msg').textContent='Не вдалося записати';return}
   $('amt').value='';$('note').value='';$('msg').textContent='Записано: '+fmt(a);load();
+});
+$('cats').addEventListener('click',e=>{
+  const l=e.target.closest('[data-lim]');if(!l||e.target.closest('input'))return;
+  const id=l.dataset.lim,old=+l.dataset.v||0;
+  l.innerHTML=`<input type="number" inputmode="decimal" min="0" step="any" value="${old||''}" placeholder="0" aria-label="Ліміт">`;
+  const inp=l.querySelector('input');inp.focus();inp.select();
+  inp.onblur=async()=>{inp.onblur=null;const v=Math.max(0,parseFloat(inp.value)||0);
+    if(v!==old){const p=JSON.parse(JSON.stringify(plan));const c=(p.categories||[]).find(x=>x.id===id);if(c){c.plan=v;try{await savePlanData(p)}catch(er){render()}return}}
+    render()};
+  inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur()}if(ev.key==='Escape'){inp.value=old;inp.blur()}};
 });
 $('txs').addEventListener('click',async e=>{
   const am=e.target.closest('[data-amt]');
