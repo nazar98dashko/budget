@@ -101,6 +101,8 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
 .ov.yellow .ovb{border-color:#ffd43b;box-shadow:0 0 0 1px #ffd43b,0 0 28px 4px rgba(255,212,59,.55),0 0 70px 10px rgba(255,212,59,.25);animation:glowY 1.6s ease-in-out infinite alternate}
 .ov.red{background:rgba(40,6,16,.72)}
 .ov.green{background:rgba(4,30,16,.72)}
+.ov.pay .ovb{border-color:var(--sky);box-shadow:0 0 0 1px var(--sky),0 0 30px 4px rgba(143,211,255,.45)}
+.ov.pay .chips{max-height:38vh;overflow:auto}
 .ov.green .ovb{border-color:#51cf66;box-shadow:0 0 0 1px #51cf66,0 0 28px 4px rgba(81,207,102,.6),0 0 70px 10px rgba(81,207,102,.28);animation:glowG 1.6s ease-in-out infinite alternate}
 .ov.green .go{background:#51cf66;border-color:#51cf66;color:#062b10}
 .good{color:#51cf66;font-size:22px;font-weight:300;white-space:nowrap}
@@ -198,6 +200,16 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
   </details>
   <div class="foot"><span class="note" id="who"></span><span class="note" id="status"></span><button type="button" class="logout">Вийти</button></div>
   <button class="fab" id="fab" type="button" aria-label="Додати запис">+</button>
+  <div class="ov pay" id="pay" hidden role="dialog" aria-modal="true" aria-labelledby="payT"><div class="ovb">
+    <div class="ovi">💳</div>
+    <h2 id="payT">Нова оплата</h2>
+    <input id="payAmt" class="amt" type="number" inputmode="decimal" min="0" step="any" aria-label="Сума">
+    <input id="payShop" type="text" placeholder="Де / що купили" aria-label="Опис" style="margin-top:8px">
+    <p class="note" style="margin:12px 0 4px">В яку категорію?</p>
+    <div class="chips" id="payChips"></div>
+    <p class="msg err" id="payMsg"></p>
+    <div class="row2" style="grid-template-columns:1fr auto;margin:0"><button type="button" class="go" id="paySave">Записати</button><button type="button" id="payCancel">Скасувати</button></div>
+  </div></div>
   <div class="ov" id="ov" hidden role="dialog" aria-modal="true" aria-labelledby="ovT"><div class="ovfx" id="ovFx" aria-hidden="true"></div><div class="ovb">
     <div class="ovi" id="ovI">🚨</div>
     <h2 id="ovT">Ей, стоп! Ліміт перевищено</h2>
@@ -312,7 +324,26 @@ $('addf').addEventListener('submit',async e=>{
 });
 let ovShown=[],sessionEmail='';
 const pickW=a=>a[Math.floor(Math.random()*a.length)];
+let paySel=null;
+const parseAmt=v=>{let t=String(v||'').replace(/[^0-9.,]/g,'');if(t.includes(',')&&t.includes('.'))t=t.replace(/,/g,'');else t=t.replace(',','.');const n=parseFloat(t);return n>0?n:0};
+function payRender(){const list=cats();if(!list.some(c=>c.id===paySel))paySel=null;
+  $('payChips').innerHTML=list.map(c=>`<button type="button" data-id="${esc(c.id)}" aria-pressed="${c.id===paySel}"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</button>`).join('')}
+function payOpen(){const q=new URLSearchParams(location.search);if(!q.has('pay'))return;
+  $('payAmt').value=parseAmt(q.get('pay'))||'';$('payShop').value=(q.get('shop')||'').trim();$('payMsg').textContent='';paySel=null;payRender();
+  $('ov').hidden=true;$('pay').hidden=false}
+const payClose=()=>{$('pay').hidden=true;history.replaceState(null,'',location.pathname);setTimeout(checkOver,300)};
+$('payChips').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;paySel=b.dataset.id;payRender()});
+$('payCancel').onclick=payClose;
+$('paySave').onclick=async()=>{const a=parseAmt($('payAmt').value);
+  if(!(a>0)){$('payMsg').textContent='Впиши суму';return}
+  if(!paySel){$('payMsg').textContent='Обери категорію';return}
+  $('paySave').disabled=true;
+  const r=await sb.from('tx').insert({kind:'exp',amount:a,cat:paySel,note:$('payShop').value.trim(),date:iso(new Date())});
+  $('paySave').disabled=false;
+  if(r.error){$('payMsg').textContent='Не вдалося записати';return}
+  payClose();load()};
 function checkOver(){
+  if(!$('pay').hidden)return;
   if(!$('ov').hidden)return;
   const now=new Date(),cm=iso(now).slice(0,7);
   const by={};txs.forEach(t=>{if(t.kind==='exp'&&String(t.date||'').startsWith(cm))by[t.cat]=(by[t.cat]||0)+(+t.amount||0)});
@@ -419,7 +450,7 @@ async function start(session){
   const email=session.user.email;sessionEmail=email;
   const m=await sb.from('members').select('email').limit(1);
   if(m.error||!m.data||!m.data.length){$('denyEmail').textContent=email;show('denyView');return}
-  $('who').textContent='Ти: '+email;show('appView');await load();
+  $('who').textContent='Ти: '+email;show('appView');await load();payOpen();
   if(!chan)chan=sb.channel('budget').on('postgres_changes',{event:'*',schema:'public',table:'tx'},load).on('postgres_changes',{event:'*',schema:'public',table:'plan'},load).subscribe();
 }
 let lastUid;
