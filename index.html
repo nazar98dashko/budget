@@ -263,7 +263,7 @@ document.addEventListener('click',e=>{const r=e.target.closest('.rm');if(r)r.par
 $('savePlan').onclick=async()=>{
   const categories=[...$('edCats').children].map(r=>({id:r.dataset.id,name:r.querySelector('.n').value.trim(),plan:+r.querySelector('.p').value||0,type:r.querySelector('.ty').value,color:r.dataset.color})).filter(c=>c.name);
   const incomes=[...$('edInc').children].map(r=>({id:r.dataset.id,name:r.querySelector('.n').value.trim(),amount:+r.querySelector('.p').value||0})).filter(i=>i.name);
-  try{await savePlanData({categories,incomes});$('pmsg').textContent='Збережено'}catch(e){$('pmsg').textContent='Не вдалося зберегти'}
+  try{await savePlanData(Object.assign({},plan,{categories,incomes}));$('pmsg').textContent='Збережено'}catch(e){$('pmsg').textContent='Не вдалося зберегти'}
 };
 const setKind=k=>{kind=k;sel=null;$('kExp').setAttribute('aria-pressed',k==='exp');$('kInc').setAttribute('aria-pressed',k==='inc');render()};
 $('kExp').onclick=()=>setKind('exp');$('kInc').onclick=()=>setKind('inc');
@@ -290,7 +290,8 @@ $('addf').addEventListener('submit',async e=>{
   if(r.error){$('msg').textContent='Не вдалося записати';return}
   $('amt').value='';$('note').value='';$('msg').textContent='Записано: '+fmt(a);load();
 });
-let ovShown=[];
+let ovShown=[],sessionEmail='';
+const pickW=a=>a[Math.floor(Math.random()*a.length)];
 function checkOver(){
   const now=new Date(),cm=iso(now).slice(0,7);
   const by={};txs.forEach(t=>{if(t.kind==='exp'&&String(t.date||'').startsWith(cm))by[t.cat]=(by[t.cat]||0)+(+t.amount||0)});
@@ -298,7 +299,14 @@ function checkOver(){
   const list=cats().filter(c=>c.type!=='save'&&+c.plan>0&&(by[c.id]||0)>+c.plan).map(c=>({c,f:by[c.id],over:by[c.id]-c.plan})).filter(o=>o.over>(ack[o.c.id]||0));
   if(!list.length||!$('ov').hidden)return;
   ovShown=list;
-  $('ovList').innerHTML=list.map(o=>`<div class="ovr"><b>«${esc(o.c.name)}»</b>${fmt(o.f)} з ${fmt(o.c.plan)} — перебір <span class="neg">+${fmt(o.over)}</span></div>`).join('');
+  const me=(sessionEmail||'').toLowerCase(),people=(plan&&plan.people)||{};
+  const culprit=o=>{const rows=txs.filter(t=>t.kind==='exp'&&t.cat===o.c.id&&String(t.date||'').startsWith(cm)).sort((a,b)=>String(a.created_at).localeCompare(String(b.created_at)));
+    let s=0;for(const t of rows){s+=+t.amount||0;if(s>+o.c.plan)return String(t.author||'').toLowerCase()}return ''};
+  const whoLine=a=>{if(!a||a==='migrated')return '';
+    if(a==='claude'){const p=Object.values(people).find(x=>x.owner);return p?`${p.name} (через Claude) ${p.f?'перевищила':'перевищив'} 🎙️`:''}
+    const p=people[a];if(a===me)return `Це ти ${p&&p.f?'розігналась':'розігнався'}, між іншим 😏`;if(!p)return '';
+    return pickW([`Це ${p.name} ${p.f?'перевищила':'перевищив'} ліміт, офігєть 😱`,`${p.name} ${p.f?'розігналась':'розігнався'}! 🏎️`,`Ага, попався${p.f?'ла':''}, ${p.name} 👀`])};
+  $('ovList').innerHTML=list.map(o=>{const w=whoLine(culprit(o));return `<div class="ovr"><b>«${esc(o.c.name)}»</b>${fmt(o.f)} з ${fmt(o.c.plan)} — перебір <span class="neg">+${fmt(o.over)}</span>${w?`<div class="note" style="color:var(--ink);margin-top:4px">${esc(w)}</div>`:''}</div>`}).join('');
   const last=new Date(now.getFullYear(),now.getMonth()+1,0).getDate(),left=last-now.getDate();
   const pick=a=>a[Math.floor(Math.random()*a.length)];
   $('ovT').textContent=pick(['Ого, оце ти транжира! 💸','Ей, стоп! Заспокойся 😤','Хтось тут розігнався 🏎️','Гаманець тихо плаче 😭','Тормози, мажоре! 🛑','Опа, ліміт усьо 🙈','Шо, багаті стали? 🤑','Тихо-тихо, не гарячкуй 🧊']);
@@ -353,7 +361,7 @@ document.querySelectorAll('.logout').forEach(b=>b.onclick=()=>sb.auth.signOut())
 
 async function start(session){
   if(!session){if(chan){sb.removeChannel(chan);chan=null}show('loginView');return}
-  const email=session.user.email;
+  const email=session.user.email;sessionEmail=email;
   const m=await sb.from('members').select('email').limit(1);
   if(m.error||!m.data||!m.data.length){$('denyEmail').textContent=email;show('denyView');return}
   $('who').textContent='Ти: '+email;show('appView');await load();
