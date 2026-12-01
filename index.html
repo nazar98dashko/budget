@@ -329,10 +329,10 @@ let paySel=null;
 const parseAmt=v=>{let t=String(v||'').replace(/[^0-9.,]/g,'');if(t.includes(',')&&t.includes('.'))t=t.replace(/,/g,'');else t=t.replace(',','.');const n=parseFloat(t);return n>0?n:0};
 function payRender(){const list=cats();if(!list.some(c=>c.id===paySel))paySel=null;
   $('payChips').innerHTML=list.map(c=>`<button type="button" data-id="${esc(c.id)}" aria-pressed="${c.id===paySel}"><i style="background:${esc(c.color)}"></i>${esc(c.name)}</button>`).join('')}
-function parseRaw(raw){raw=String(raw||'').replace(/ | /g,' ');
-  const money=/(?:₴|UAH|грн\.?)\s*(-?\d[\d ]*(?:[.,]\d{1,2})?)|(-?\d[\d ]*(?:[.,]\d{1,2})?)\s*(?:₴|UAH|грн\.?)/i;
-  let m=raw.match(money),amt=0,shop=raw;
-  if(m){amt=parseAmt((m[1]||m[2]).replace(/ /g,''));shop=raw.replace(m[0],' ')}
+function parseRaw(raw){raw=String(raw||'').replace(/&?\s*pay\s*=/gi,' ').replace(/ | /g,' ');
+  const pre=/(?:₴|UAH|грн\.?)\s*(-?\d[\d ]*(?:[.,]\d{1,2})?)/i,post=/(-?\d+(?: \d{3})*(?:[.,]\d{1,2})?)\s*(?:₴|UAH|грн\.?)/i;
+  let m=raw.match(pre)||raw.match(post),amt=0,shop=raw;
+  if(m){amt=parseAmt(m[1].replace(/ /g,''));shop=raw.replace(m[0],' ')}
   else{const n=raw.match(/\d[\d ]*[.,]\d{2}/)||raw.match(/\d+/);if(n){amt=parseAmt(n[0].replace(/ /g,''));shop=raw.replace(n[0],' ')}}
   shop=shop.replace(/\s+/g,' ').replace(/\s*[·•|,;:–—-]+\s*/g,' ').replace(/\s{2,}/g,' ').trim();
   return {amt:Math.abs(amt),shop}}
