@@ -469,14 +469,15 @@ document.querySelectorAll('.logout').forEach(b=>b.onclick=()=>sb.auth.signOut())
 async function keyMake(){const m=$('keyMsg');m.className='msg';m.textContent='Створюю ключ…';
   const {data,error}=await sb.rpc('pay_key_new');
   if(error){m.className='msg err';m.textContent='Не вдалося: '+error.message;return}
-  const base=SB_URL+'/rest/v1/rpc/';
-  $('keyVal').value=data;
-  $('keyU1').value=base+'pay_cats?apikey='+SB_KEY+'&p_key='+data;
-  $('keyU2').value=base+'pay_add?apikey='+SB_KEY;
+  keyShow(data);try{localStorage.setItem('paykey:'+sessionEmail,data)}catch(e){}
   m.textContent='Готово. Копіюй по черзі в Команду.'}
+function keyShow(k){const base=SB_URL+'/rest/v1/rpc/';
+  $('keyVal').value=k;$('keyU1').value=base+'pay_cats?apikey='+SB_KEY+'&p_key='+k;$('keyU2').value=base+'pay_add?apikey='+SB_KEY}
 $('keyBtn').onclick=async()=>{const box=$('keyBox');box.hidden=false;
-  if(!$('keyVal').value)await keyMake();box.scrollIntoView({behavior:'smooth',block:'center'})};
-$('keyNew').onclick=()=>keyMake();
+  if(!$('keyVal').value){let k='';try{k=localStorage.getItem('paykey:'+sessionEmail)||''}catch(e){}
+    if(k){keyShow(k);$('keyMsg').textContent='Це твій поточний ключ.'}else await keyMake()}
+  box.scrollIntoView({behavior:'smooth',block:'center'})};
+$('keyNew').onclick=()=>{if($('keyVal').value&&!confirm('Старий ключ перестане працювати, і в Команді треба буде вставити новий. Створити?'))return;keyMake()};
 document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const v=$(b.dataset.copy);
   try{await navigator.clipboard.writeText(v.value);b.textContent='✓ Є';setTimeout(()=>b.textContent='Скопіювати',1500)}catch(e){v.select();$('keyMsg').textContent='Виділив — натисни «Копіювати»'}});
 
