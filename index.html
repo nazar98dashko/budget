@@ -202,8 +202,14 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
   <div class="panel" id="keyBox" hidden style="margin-top:12px">
     <h2>Твій ключ для Apple Pay</h2>
     <p class="note">Встав його в Команду на своєму iPhone. Ключ особистий: за ним видно, хто платив. Нікому не пересилай. Якщо згенеруєш новий, старий перестане працювати.</p>
-    <div class="row2"><input id="keyVal" type="text" readonly aria-label="Ключ" style="font-family:ui-monospace,monospace"><button type="button" id="keyCopy">Скопіювати</button></div>
+    <p class="note" style="margin:10px 0 4px"><b>Посилання 1</b> — для першого блоку «Отримати вміст URL» (категорії)</p>
+    <div class="row2"><input id="keyU1" type="text" readonly aria-label="Посилання 1" style="font-family:ui-monospace,monospace"><button type="button" data-copy="keyU1">Скопіювати</button></div>
+    <p class="note" style="margin:10px 0 4px"><b>Посилання 2</b> — для другого блоку «Отримати вміст URL» (запис)</p>
+    <div class="row2"><input id="keyU2" type="text" readonly aria-label="Посилання 2" style="font-family:ui-monospace,monospace"><button type="button" data-copy="keyU2">Скопіювати</button></div>
+    <p class="note" style="margin:10px 0 4px"><b>Ключ</b> — у тілі запиту, поле p_key</p>
+    <div class="row2"><input id="keyVal" type="text" readonly aria-label="Ключ" style="font-family:ui-monospace,monospace"><button type="button" data-copy="keyVal">Скопіювати</button></div>
     <p class="msg" id="keyMsg"></p>
+    <p><button type="button" id="keyNew">Згенерувати новий ключ</button></p>
   </div>
   <button class="fab" id="fab" type="button" aria-label="Додати запис">+</button>
   <div class="ov pay" id="pay" hidden role="dialog" aria-modal="true" aria-labelledby="payT"><div class="ovb">
@@ -460,13 +466,19 @@ $('signup').onclick=async()=>{const email=$('lEmail').value.trim(),password=$('l
   if(error){$('lMsg').className='msg err';$('lMsg').textContent='Не вдалося: '+error.message;return}
   $('lMsg').className='msg';$('lMsg').textContent=data.session?'Акаунт створено':'Готово! Відкрий лист на пошті, підтверди, і повернись сюди увійти.'};
 document.querySelectorAll('.logout').forEach(b=>b.onclick=()=>sb.auth.signOut());
-$('keyBtn').onclick=async()=>{const box=$('keyBox'),m=$('keyMsg');box.hidden=false;
-  if($('keyVal').value){box.scrollIntoView({behavior:'smooth',block:'center'});return}
-  m.className='msg';m.textContent='Створюю ключ…';
+async function keyMake(){const m=$('keyMsg');m.className='msg';m.textContent='Створюю ключ…';
   const {data,error}=await sb.rpc('pay_key_new');
   if(error){m.className='msg err';m.textContent='Не вдалося: '+error.message;return}
-  $('keyVal').value=data;m.textContent='Готово. Скопіюй і встав у Команду.';box.scrollIntoView({behavior:'smooth',block:'center'})};
-$('keyCopy').onclick=async()=>{const v=$('keyVal');try{await navigator.clipboard.writeText(v.value);$('keyMsg').textContent='Скопійовано ✓'}catch(e){v.select();$('keyMsg').textContent='Виділив — натисни «Копіювати»'}};
+  const base=SB_URL+'/rest/v1/rpc/';
+  $('keyVal').value=data;
+  $('keyU1').value=base+'pay_cats?apikey='+SB_KEY+'&p_key='+data;
+  $('keyU2').value=base+'pay_add?apikey='+SB_KEY;
+  m.textContent='Готово. Копіюй по черзі в Команду.'}
+$('keyBtn').onclick=async()=>{const box=$('keyBox');box.hidden=false;
+  if(!$('keyVal').value)await keyMake();box.scrollIntoView({behavior:'smooth',block:'center'})};
+$('keyNew').onclick=()=>keyMake();
+document.querySelectorAll('[data-copy]').forEach(b=>b.onclick=async()=>{const v=$(b.dataset.copy);
+  try{await navigator.clipboard.writeText(v.value);b.textContent='✓ Є';setTimeout(()=>b.textContent='Скопіювати',1500)}catch(e){v.select();$('keyMsg').textContent='Виділив — натисни «Копіювати»'}});
 
 async function start(session){
   if(!session){if(chan){sb.removeChannel(chan);chan=null}show('loginView');return}
