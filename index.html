@@ -68,6 +68,7 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);b
 .amtrow .amt{flex:1;min-width:0}
 .mic{min-width:56px;font-size:22px;padding:0 12px}
 .mic.on{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 35%,transparent);animation:micp 1s ease-in-out infinite}
+.vbtn{min-height:30px;padding:0 14px;margin-left:6px;font-size:14px}
 @keyframes micp{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--pink) 10%,transparent)}}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .chips button{min-height:38px;padding:0 12px;font-size:14px;display:flex;align-items:center;gap:6px}
@@ -360,7 +361,31 @@ function vParse(text){const raw=String(text).replace(/(\d)\s+(?=\d{3}(\D|$))/g,'
     .replace(/^\s*(я\s+)?(витратив|витратила|потратив|потратила|заплатив|заплатила|пішло|пішла|віддав|віддала|мінус|дохід|отримав|отримала|прийшло|прийшла|прийшов)\s*/i,'')
     .replace(/^\s*(на|за|в|у|від)\s+/i,'').replace(/\s{2,}/g,' ').trim();
   return {kind:isInc?'inc':'exp',amount:amount>0?amount:0,sel:vCat(low,isInc?incs():cats(),isInc),note}}
-function vApply(text){const r=vParse(text);
+const vDesc=t=>{const inc=t.kind==='inc';const c=inc?(incs().find(i=>i.id===t.src)||{name:'Дохід'}):catOf(t.cat);const d=String(t.date||'');return '«'+c.name+'» '+fmt(+t.amount||0)+' ('+d.slice(8,10)+'.'+d.slice(5,7)+(t.note?', '+t.note:'')+')'};
+function vAsk(q,fn){const m=$('msg');m.textContent='';const s=document.createElement('span');s.textContent=q+' ';
+  const y=document.createElement('button'),n=document.createElement('button');y.type=n.type='button';y.className=n.className='vbtn';y.textContent='Так';n.textContent='Ні';
+  y.onclick=async()=>{m.textContent='Роблю…';try{const r=await fn();if(r&&r.error)throw r.error;await load();m.textContent='Готово ✓'}catch(e){m.textContent='Не вдалося, спробуй ще раз'}};
+  n.onclick=()=>{m.textContent='Скасовано, нічого не змінив.'};m.append(s,y,n)}
+function vFind(r){return txs.filter(t=>t.kind===r.kind&&String(t.date||'').startsWith(month)&&(!r.sel||(r.kind==='exp'?t.cat:t.src)===r.sel))
+  .sort((a,b)=>String(b.created_at||b.date).localeCompare(String(a.created_at||a.date)))}
+function vEdit(text,low){const r=vParse(text),list=vFind(r),heard='Почув: «'+text+'». ';
+  const nums=(low.replace(/(\d)\s+(?=\d{3}(\D|$))/g,'$1').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(',','.')));
+  const no=w=>{$('msg').textContent=heard+w};
+  if(/(виправ|зміни|змінити|поміняй|поправ)/.test(low)||(/(^|\s)не\s/.test(low)&&nums.length>=2)){
+    if(!nums.length)return no('Не почув нову суму. Скажи, напр.: «виправ таксі на 250».');
+    const nv=nums.length>=2?nums[nums.length-1]:r.amount;
+    const t=nums.length>=2?(list.find(x=>+x.amount===nums[0])||list[0]):list[0];
+    if(!t)return no('Не знайшов такого запису цього місяця.');
+    return vAsk(heard+'Змінити '+vDesc(t)+' на '+fmt(nv)+'?',()=>sb.from('tx').update({amount:nv}).eq('id',t.id))}
+  if(!r.sel&&!r.amount)return no('Не зрозумів, що прибрати. Скажи категорію і суму, напр.: «прибери комуналку 2000».');
+  const ex=r.amount?list.find(t=>+t.amount===r.amount):list[0];
+  if(ex)return vAsk(heard+'Видалити запис '+vDesc(ex)+'?',()=>sb.from('tx').delete().eq('id',ex.id));
+  const big=r.sel&&r.amount&&list.find(t=>+t.amount>r.amount);
+  if(big)return vAsk(heard+'Запису саме на '+fmt(r.amount)+' нема. Зменшити '+vDesc(big)+' на '+fmt(r.amount)+' (стане '+fmt(+big.amount-r.amount)+')?',()=>sb.from('tx').update({amount:+big.amount-r.amount}).eq('id',big.id));
+  no('Не знайшов такого запису цього місяця'+(r.sel?'':', назви ще категорію')+'.')}
+function vApply(text){const low=text.toLowerCase();
+  if(/(прибер|прибрат|видал|забер|скасу|відмін|відніми|вирахуй|виправ|зміни|змінити|поміняй|поправ)/.test(low)||(/(^|\s)не\s/.test(low)&&(low.match(/\d+/g)||[]).length>=2))return vEdit(text,low);
+  const r=vParse(text);
   if(r.kind!==kind)setKind(r.kind);
   if(r.amount)$('amt').value=r.amount;
   if(r.sel)sel=r.sel;
@@ -370,7 +395,7 @@ function vApply(text){const r=vParse(text);
   const b=$('mic');b.hidden=false;let rec=null;
   b.onclick=()=>{if(rec){rec.stop();return}
     rec=new SR();rec.lang='uk-UA';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;let fin='';
-    b.classList.add('on');$('msg').textContent='Слухаю… Скажи, напр.: «250 на таксі» або «дохід 20000 зарплата»';
+    b.classList.add('on');$('msg').textContent='Слухаю… Напр.: «250 на таксі», «дохід 20000 зарплата», «прибери комуналку 2000», «виправ таксі на 300»';
     rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;$('msg').textContent='🎙 '+t;if(e.results[e.results.length-1].isFinal)fin=t};
     rec.onerror=e=>{$('msg').textContent=(e.error==='not-allowed'||e.error==='service-not-allowed')?'Дозволь мікрофон для цього сайту (значок біля адреси) і натисни 🎙 ще раз':e.error==='no-speech'?'Нічого не почув, натисни 🎙 і спробуй ще':'Мікрофон не спрацював ('+e.error+')'};
     rec.onend=()=>{b.classList.remove('on');rec=null;if(fin.trim())vApply(fin.trim())};
