@@ -471,9 +471,17 @@ function vApply(text){const low=text.toLowerCase();
   const say=(t,keep)=>{clearTimeout(hideT);bub.textContent=t;bub.hidden=!t;$('msg').textContent=t;if(t&&!keep)hideT=setTimeout(()=>{if(!rec)bub.hidden=true},4000)};
   const set=on=>{bs.forEach(b=>{b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Зупинити запис':'Сказати голосом')})};
   const toggle=()=>{if(rec){rec.stop();return}
-    rec=new SR();rec.lang='uk-UA';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;let fin='';
-    set(true);say('● Слухаю… Напр.: «250 на таксі», «прибери комуналку 2000», «виправ таксі на 300»',true);
-    rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;say('● '+t,true);if(e.results[e.results.length-1].isFinal)fin=t};
+    rec=new SR();rec.lang='uk-UA';rec.interimResults=true;rec.continuous=true;rec.maxAlternatives=5;let fin='',live='',quiet=0;const r0=rec;
+    // не вимикаємось одразу на паузі: стоп лише після 2,5 с тиші (на старті чекаємо до 8 с), максимум 45 с
+    const arm=ms=>{clearTimeout(quiet);quiet=setTimeout(()=>{if(rec===r0)r0.stop()},ms)};
+    const capT=setTimeout(()=>{if(rec===r0)r0.stop()},45000);
+    set(true);say('● Слухаю… Можна робити паузи. Скажи «що ти вмієш», щоб побачити команди',true);arm(8000);
+    // з кількох варіантів розпізнавання беремо той, де є число або знайома категорія/команда
+    const pick=res=>{let best=res[0],bs=-1;for(let i=0;i<res.length;i++){const l=res[i].transcript.toLowerCase();
+      const s=(/\d/.test(l)?2:0)+(vCat(l,cats(),false)?2:0)+(/(категорі|ліміт|перейменуй|прибер|видал|виправ|перенеси|дохід|місяц)/.test(l)?1:0)+(res[i].confidence||0)-i*0.05;if(s>bs){bs=s;best=res[i]}}return best.transcript};
+    rec.onresult=e=>{let f='',t='';for(const x of e.results){if(x.isFinal)f+=pick(x)+' ';else t+=x[0].transcript}
+      fin=f.replace(/\s+/g,' ').trim();live=(fin+' '+t).replace(/\s+/g,' ').trim();say('● '+live,true);arm(2500)};
+    rec.addEventListener('end',()=>{clearTimeout(quiet);clearTimeout(capT);if(!fin&&live)fin=live});
     rec.onerror=e=>{say((e.error==='not-allowed'||e.error==='service-not-allowed')?'Дозволь мікрофон для цього сайту (значок біля адреси) і натисни ще раз':e.error==='no-speech'?'Нічого не почув, натисни і спробуй ще':'Мікрофон не спрацював ('+e.error+')')};
     rec.onend=()=>{set(false);rec=null;const f=fin.trim();
       if(f){bub.hidden=true;vApply(f);$('addf').scrollIntoView({behavior:'smooth',block:'center'})}
