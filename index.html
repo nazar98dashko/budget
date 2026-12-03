@@ -396,7 +396,69 @@ function vEdit(text,low){const r=vParse(text),list=vFind(r),heard='Почув: �
   const big=r.sel&&r.amount&&list.find(t=>+t.amount>r.amount);
   if(big)return vAsk(heard+'Запису саме на '+fmt(r.amount)+' нема. Зменшити '+vDesc(big)+' на '+fmt(r.amount)+' (стане '+fmt(+big.amount-r.amount)+')?',()=>sb.from('tx').update({amount:+big.amount-r.amount}).eq('id',big.id));
   no('Не знайшов такого запису цього місяця'+(r.sel?'':', назви ще категорію')+'.')}
+// голосові команди для категорій, лімітів, переносу записів, місяців
+const VSTOP=new Set(['під','для','над','про','назвою','назва','категорію','категорія','категорії','джерело','доходу','ліміт','ліміти','мені','будь','ласка','саме','цю','цей','запис','записи','останній','останню','гривень','грн','тисяч','тисячі','категорії']);
+const vStem=w=>w.slice(0,Math.max(3,w.length-2));
+const vWords=s=>String(s).toLowerCase().split(/[^a-zа-яіїєґ’'0-9]+/i).filter(w=>w.length>=3&&!VSTOP.has(w)&&!/^\d+$/.test(w));
+function vMatch(phrase,list){const pw=vWords(phrase).map(vStem);let best=null,bs=0;
+  for(const c of list){const nw=vWords(c.name).map(vStem);if(!nw.length)continue;let hit=0;
+    for(const n of nw)if(pw.some(p=>p.startsWith(n)||n.startsWith(p)))hit++;
+    const sc=hit/nw.length+hit*0.01;if(hit&&sc>bs){bs=sc;best=c}}
+  return best}
+function vTx(phrase){const low=phrase.toLowerCase(),mt=txs.filter(t=>String(t.date||'').startsWith(month));
+  if(/останн/.test(low)&&!vWords(low).length)return mt[0]||null;
+  const ns=(low.replace(/(\d)\s+(?=\d{3}(\D|$))/g,'$1').match(/\d+(?:[.,]\d+)?/g)||[]).map(x=>parseFloat(x.replace(',','.')));
+  const ws=vWords(low).map(vStem),c=vMatch(phrase,cats());let best=null,bs=0;
+  for(const t of mt){let s=0;if(ns.includes(+t.amount))s+=3;const nt=String(t.note||'').toLowerCase();if(ws.some(w=>nt.includes(w)))s+=2;if(c&&t.cat===c.id)s+=1;if(s>bs){bs=s;best=t}}
+  return best}
+const vCap=s=>s.charAt(0).toUpperCase()+s.slice(1);
+const vClean=s=>String(s).replace(/^(під назвою|з назвою|назвою|назва)\s+/i,'').replace(/(будь\s*ласка|пліз)/ig,'').replace(/[«»"“”.!?]/g,'').replace(/\s{2,}/g,' ').trim();
+const vType=low=>/потреб/.test(low)?'need':/відклад/.test(low)?'save':/бажан/.test(low)?'want':null;
+function vCmd(text,low){if(!plan)return false;const heard='Почув: «'+text+'». ',msg=w=>{$('msg').textContent=heard+w;return true},P=()=>JSON.parse(JSON.stringify(plan));
+  const done=async(p,w)=>{try{await savePlanData(p);msg(w)}catch(e){msg('Не вдалося зберегти, спробуй ще раз')}return true};
+  let m;
+  if(/(що ти вмієш|що вмієш|допомог|команди|підказк)/.test(low))return msg('Можна: «250 на таксі» · «дохід 20000 зарплата» · «прибери комуналку 2000» · «виправ таксі на 300» · «додай категорію собачка» · «додай категорію собачка ліміт 1500» · «перейменуй собачка на тварини» · «видали категорію собачка» · «ліміт на транспорт 2000» · «зніми ліміт з транспорту» · «зроби собачку потребою» · «перенеси мегамаркет в задоволення» · «зміни опис мегамаркет на продукти» · «додай джерело доходу фріланс» · «наступний / попередній місяць»');
+  if((m=low.match(/(наступн|попередн|минул)[а-яіїєґ]*\s+місяц/))){$(m[1]==='наступн'?'next':'prev').click();return msg('Перемкнув місяць.')}
+  // перейменування
+  if((m=text.match(/(?:перейменуй|перейменувати|переназви)\s+(?:категорію\s+|джерело\s+(?:доходу\s+)?)?(.+?)\s+на\s+(.+)$/i))){
+    const inc=/джерел/.test(low),c=vMatch(m[1],inc?incs():cats())||vMatch(m[1],inc?cats():incs());
+    if(!c)return msg('Не знайшов категорію «'+m[1]+'».');const nn=vCap(vClean(m[2]));if(!nn)return msg('Не почув нову назву.');
+    const p=P();const it=[...(p.categories||[]),...(p.incomes||[])].find(x=>x.id===c.id);it.name=nn;return done(p,'Перейменував «'+c.name+'» → «'+nn+'».')}
+  // тип категорії
+  if((m=text.match(/(?:зроби|переведи|перенеси|постав|познач)\s+(?:категорію\s+)?(.+?)\s+(?:в\s+|у\s+|як\s+|до\s+)?(потреб[а-яіїєґ]*|бажан[а-яіїєґ]*|відкладан[а-яіїєґ]*)\s*$/i))){
+    const c=vMatch(m[1],cats());if(c){const p=P();p.categories.find(x=>x.id===c.id).type=vType(m[2].toLowerCase());return done(p,'«'+c.name+'» тепер у групі «'+TYPES[vType(m[2].toLowerCase())]+'».')}}
+  // нова категорія / джерело доходу
+  if((m=text.match(/(?:додай|додати|створи|створити|заведи|зроби|нова|нову)\s+(?:нову\s+|ще\s+|ще одну\s+)?(категорі[юяї]|джерело(?:\s+доходу)?)\s+(.+)$/i))){
+    const inc=/джерел/i.test(m[1]),rest=m[2],tl=rest.toLowerCase();
+    const lm=rest.replace(/(\d)\s+(?=\d{3}(\D|$))/g,'$1').match(/(\d+(?:[.,]\d+)?)\s*(тисяч[а-яіїєґ]*|тис)?/i);const lim=lm?parseFloat(lm[1].replace(',','.'))*(lm[2]?1000:1):0;
+    const nn=vCap(vClean(rest.replace(/[,]?\s*(з\s+|і\s+)?(ліміт[а-яіїєґ]*|сум[а-яіїєґ]*|план[а-яіїєґ]*)?\s*(на\s+)?\d[\d\s.,]*(\s*(тисяч[а-яіїєґ]*|тис|грн|гривень|гривні))?/i,'').replace(/[,]?\s*(у|в|до|як|тип)?\s*(потреб[а-яіїєґ]*|бажан[а-яіїєґ]*|відкладан[а-яіїєґ]*)/i,'')));
+    if(!nn)return msg('Не почув назву. Скажи, напр.: «додай категорію собачка».');
+    const list=inc?incs():cats();if(list.some(c=>c.name.toLowerCase()===nn.toLowerCase()))return msg('«'+nn+'» вже є.');
+    const p=P(),id=nid();
+    if(inc)p.incomes=(p.incomes||[]).concat({id,name:nn,amount:lim});else p.categories=(p.categories||[]).concat({id,name:nn,plan:lim,type:vType(tl)||'want',color:freeColor()});
+    return done(p,(inc?'Додав джерело доходу «':'Додав категорію «')+nn+'»'+(lim?(inc?', план ':', ліміт ')+fmt(lim):'')+'.'+(!inc&&!lim?' Ліміт можна поставити пізніше: «ліміт на '+nn.toLowerCase()+' 1500».':''))}
+  // видалення категорії / джерела
+  if((m=text.match(/(?:видали|видалити|прибери|прибрати|забери|забрати)\s+(категорі[юя]|джерело(?:\s+доходу)?)\s+(.+)$/i))){
+    const inc=/джерел/i.test(m[1]),c=vMatch(m[2],inc?incs():cats());if(!c)return msg('Не знайшов «'+m[2]+'».');
+    const n=txs.filter(t=>inc?t.src===c.id:t.cat===c.id).length;
+    vAsk(heard+'Видалити '+(inc?'джерело':'категорію')+' «'+c.name+'»?'+(n?' Там '+n+' запис(ів), вони лишаться, але будуть як «Інше».':''),async()=>{const p=P();if(inc)p.incomes=p.incomes.filter(x=>x.id!==c.id);else p.categories=p.categories.filter(x=>x.id!==c.id);await savePlanData(p)});return true}
+  // ліміти
+  if(/лім[іи]т/.test(low)){const c=vMatch(text,cats());if(!c)return msg('Не зрозумів, для якої категорії ліміт.');
+    const p=P(),it=p.categories.find(x=>x.id===c.id);
+    if(/(зніми|прибер|видали|скинь|обнули|забер)/.test(low)){it.plan=0;return done(p,'Зняв ліміт з «'+c.name+'».')}
+    const a=vParse(text).amount;if(!a)return msg('Не почув суму ліміту.');it.plan=a;return done(p,'Ліміт «'+c.name+'»: '+fmt(a)+'.')}
+  // зміна опису запису
+  if((m=text.match(/(?:зміни|змінити|виправ|поміняй|постав|напиши)\s+(?:опис|коментар)\s+(?:у\s+|в\s+|до\s+)?(.+?)\s+на\s+(.+)$/i))){
+    const t=vTx(m[1]);if(!t)return msg('Не знайшов такого запису цього місяця.');const nn=vClean(m[2]);
+    vAsk(heard+'Змінити опис '+vDesc(t)+' на «'+nn+'»?',()=>sb.from('tx').update({note:nn}).eq('id',t.id));return true}
+  // перенесення запису в іншу категорію
+  if((m=text.match(/(?:перенеси|переклади|перекинь|перемісти)\s+(.+?)\s+(?:в|у|до)\s+(?:категорію\s+)?(.+)$/i))){
+    const c=vMatch(m[2],cats());if(!c)return msg('Не знайшов категорію «'+m[2]+'».');const t=vTx(m[1]);if(!t)return msg('Не знайшов такого запису цього місяця.');
+    if(t.kind==='inc')return msg('Це дохід, його категорію змінюй кліком у записах.');if(t.cat===c.id)return msg('Цей запис уже в «'+c.name+'».');
+    vAsk(heard+'Перенести '+vDesc(t)+' в «'+c.name+'»?',()=>sb.from('tx').update({cat:c.id}).eq('id',t.id));return true}
+  return false}
 function vApply(text){const low=text.toLowerCase();
+  if(vCmd(text,low))return;
   if(/(прибер|прибрат|видал|забер|скасу|відмін|відніми|вирахуй|виправ|зміни|змінити|поміняй|поправ)/.test(low)||(/(^|\s)не\s/.test(low)&&(low.match(/\d+/g)||[]).length>=2))return vEdit(text,low);
   const r=vParse(text);
   if(r.kind!==kind)setKind(r.kind);
