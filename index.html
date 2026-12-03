@@ -64,6 +64,11 @@ h2{font-size:20px;font-weight:600;margin:0 0 12px}
 .seg button[aria-pressed=true]{background:var(--sky);color:var(--bg);border-color:var(--sky);font-weight:600}
 input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);border:1px solid var(--line);border-radius:10px;min-height:44px;padding:0 12px;width:100%}
 .amt{font-size:28px;font-weight:300;min-height:56px}
+.amtrow{display:flex;gap:8px;align-items:stretch}
+.amtrow .amt{flex:1;min-width:0}
+.mic{min-width:56px;font-size:22px;padding:0 12px}
+.mic.on{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 35%,transparent);animation:micp 1s ease-in-out infinite}
+@keyframes micp{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--pink) 10%,transparent)}}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .chips button{min-height:38px;padding:0 12px;font-size:14px;display:flex;align-items:center;gap:6px}
 .chips button i{width:9px;height:9px;border-radius:2px}
@@ -176,7 +181,7 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
         <h2>Додати</h2>
         <div class="seg"><button id="kExp" aria-pressed="true">Витрата</button><button id="kInc" aria-pressed="false">Дохід</button></div>
         <form id="addf">
-          <input id="amt" class="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0 ₴" aria-label="Сума">
+          <div class="amtrow"><input id="amt" class="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0 ₴" aria-label="Сума"><button type="button" id="mic" class="mic" hidden aria-label="Сказати голосом" title="Сказати голосом, напр.: «250 на таксі»">🎙</button></div>
           <div class="chips" id="chips"></div>
           <div class="row2" id="newRow" hidden><input id="newName" type="text" aria-label="Назва"><span style="display:flex;gap:6px"><button type="button" id="newAdd">Додати</button><button type="button" id="newCancel" aria-label="Скасувати">×</button></span></div>
           <div class="row2"><input id="note" type="text" placeholder="Коментар (необов'язково)" aria-label="Коментар"><input id="date" type="date" aria-label="Дата" style="width:auto"></div>
@@ -339,6 +344,37 @@ $('addf').addEventListener('submit',async e=>{
   if(r.error){$('msg').textContent='Не вдалося записати';return}
   $('amt').value='';$('note').value='';$('msg').textContent='Записано: '+fmt(a);load();
 });
+// голосове введення
+const VKW={food:['продукт','їжа','їжу','сільпо','атб','мегамаркет','новус','фора','варус','ашан','метро кеш','магазин','обід','вечер','сніданок'],transport:['таксі','уклон','болт','uklon','bolt','метро','бензин','проїзд','автобус','маршрутк','поїзд'],fun:['кіно','кафе','ресторан','концерт','розваг','задоволен'],health:['аптек','ліки','ліків','психолог','лікар','аналіз','стоматолог','терапі'],utilities:['комунал','світло','електрик','опален'],internet:['інтернет','мобільн','київстар','водафон','лайф'],work:['підписк','google','гугл','сховищ','spotify','спотіфа','нетфлікс','netflix','icloud'],habits:['сигарет','цигар','вейп','алкогол','пиво','вино','стіки'],housing:['оренд','квартир','квартплат'],safety:['павербанк','ecoflow','екофло','генератор','ліхтар','батарейк'],study:['навчан','книг','курс','універ'],donate:['донат','задонат','збір'],save:['відклав','відкладан','заощад']};
+function vCat(low,list,isInc){let best=null,bs=0;
+  for(const c of list){const words=String(c.name).toLowerCase().split(/[^a-zа-яіїєґ’']+/i).filter(w=>w.length>=3);
+    for(const w of words){const st=w.slice(0,Math.max(3,w.length-2));if(low.includes(st)&&st.length>bs){bs=st.length;best=c.id}}
+    if(!isInc)for(const k of (VKW[c.id]||[]))if(low.includes(k)&&k.length+2>bs){bs=k.length+2;best=c.id}}
+  return best}
+function vParse(text){const raw=String(text).replace(/(\d)\s+(?=\d{3}(\D|$))/g,'$1'),low=raw.toLowerCase();
+  const isInc=/(дохід|доход|зарплат|зароб|отримав|отримала|прийшл|надійшл|аванс|гонорар)/.test(low);
+  let amount=0;const m=low.match(/(\d+(?:[.,]\d+)?)\s*(тисяч[а-яіїєґ]*|тис)?/);
+  if(m)amount=parseFloat(m[1].replace(',','.'))*(m[2]?1000:1);else if(/півтори тисяч/.test(low))amount=1500;else if(/тисяч/.test(low))amount=1000;
+  const note=raw.replace(/\d+(?:[.,]\d+)?\s*(тисяч[а-яіїєґ]*|тис\.?)?/i,'').replace(/(півтори\s+)?тисяч[а-яіїєґ]*/i,'')
+    .replace(/(гривень|гривні|гривня|гривнів|грн\.?|₴)/ig,'')
+    .replace(/^\s*(я\s+)?(витратив|витратила|потратив|потратила|заплатив|заплатила|пішло|пішла|віддав|віддала|мінус|дохід|отримав|отримала|прийшло|прийшла|прийшов)\s*/i,'')
+    .replace(/^\s*(на|за|в|у|від)\s+/i,'').replace(/\s{2,}/g,' ').trim();
+  return {kind:isInc?'inc':'exp',amount:amount>0?amount:0,sel:vCat(low,isInc?incs():cats(),isInc),note}}
+function vApply(text){const r=vParse(text);
+  if(r.kind!==kind)setKind(r.kind);
+  if(r.amount)$('amt').value=r.amount;
+  if(r.sel)sel=r.sel;
+  $('note').value=r.note;render();
+  $('msg').textContent='Почув: «'+text+'». '+(r.amount?'':'Суму не розібрав, впиши. ')+(r.sel?'':(kind==='exp'?'Категорію не впізнав, вибери. ':'Джерело вибери. '))+'Перевір і натисни «Записати».'}
+(()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
+  const b=$('mic');b.hidden=false;let rec=null;
+  b.onclick=()=>{if(rec){rec.stop();return}
+    rec=new SR();rec.lang='uk-UA';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;let fin='';
+    b.classList.add('on');$('msg').textContent='Слухаю… Скажи, напр.: «250 на таксі» або «дохід 20000 зарплата»';
+    rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;$('msg').textContent='🎙 '+t;if(e.results[e.results.length-1].isFinal)fin=t};
+    rec.onerror=e=>{$('msg').textContent=(e.error==='not-allowed'||e.error==='service-not-allowed')?'Дозволь мікрофон для цього сайту (значок біля адреси) і натисни 🎙 ще раз':e.error==='no-speech'?'Нічого не почув, натисни 🎙 і спробуй ще':'Мікрофон не спрацював ('+e.error+')'};
+    rec.onend=()=>{b.classList.remove('on');rec=null;if(fin.trim())vApply(fin.trim())};
+    try{rec.start()}catch(er){rec=null;b.classList.remove('on')}}})();
 let ovShown=[],sessionEmail='';
 const pickW=a=>a[Math.floor(Math.random()*a.length)];
 let paySel=null;
