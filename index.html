@@ -76,8 +76,9 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);b
 .tx i{width:10px;height:10px;border-radius:2px}
 .tx .d{color:var(--soft);font-size:13px}
 .tx .a{font-variant-numeric:tabular-nums;white-space:nowrap}
-.tn,.tx .a{cursor:pointer}
-.tn:hover,.tx .a:hover{color:var(--sky)}
+.tcat,.tnote,.tedit,.tx .a{cursor:pointer}
+.tcat:hover,.tnote:hover,.tedit:hover,.tx .a:hover{color:var(--sky)}
+.tcat select{min-height:34px;max-width:100%}
 .ein{min-height:36px;font-size:15px}
 .tx button{min-height:32px;padding:0 10px;font-size:13px;border-color:transparent;background:none;color:var(--soft)}
 .tx button.sure{color:var(--pink);border-color:var(--pink)}
@@ -296,7 +297,10 @@ function render(){
   $('note').placeholder=kind==='exp'?"Коментар (необов'язково)":'Що за дохід (напр. зарплата, проєкт для…)';
   $('newName').placeholder=kind==='exp'?'Назва категорії':'Назва джерела доходу (напр. фріланс)';
   $('txs').innerHTML=mt.length?mt.map(t=>{const inc=t.kind==='inc';const c=inc?(incs().find(i=>i.id===t.src)||{name:'Дохід'}):catOf(t.cat);const w=who(t.author);
-    return `<div class="tx"><i style="background:${inc?'var(--ok)':esc(c.color)}"></i><span class="tn" data-edit="${esc(t.id)}" data-note="${esc(t.note||'')}" title="Натисни, щоб змінити опис">${inc?`${esc(t.note||c.name)}${t.note?` <span class="note">${esc(c.name)}</span>`:''}`:`${esc(c.name)}${t.note?` <span class="note">${esc(t.note)}</span>`:''}`}<br><span class="d">${esc(String(t.date).slice(8,10)+'.'+String(t.date).slice(5,7))}${w?' · '+esc(w):''} · ✎ опис</span></span><span class="a" data-amt="${esc(t.id)}" data-v="${+t.amount||0}" title="Натисни, щоб змінити суму">${inc?'+':'−'}${fmt(+t.amount||0)} ✎</span><button data-del="${esc(t.id)}">×</button></div>`}).join(''):'<p class="note">Поки порожньо. Запиши першу витрату вище.</p>';
+    const ed=`data-edit="${esc(t.id)}" data-note="${esc(t.note||'')}"`;
+    const cs=`<span class="tcat" data-recat="${esc(t.id)}" data-kind="${esc(t.kind)}" data-cur="${esc(inc?t.src:t.cat)}" title="Натисни, щоб перенести в іншу категорію">${esc(c.name)} ▾</span>`;
+    const ns=t.note?`<span class="note tnote" ${ed} title="Натисни, щоб змінити опис">${esc(t.note)}</span>`:'';
+    return `<div class="tx"><i style="background:${inc?'var(--ok)':esc(c.color)}"></i><span class="tn">${inc?`${ns}${ns?' ':''}${cs}`:`${cs}${ns?' ':''}${ns}`}<br><span class="d">${esc(String(t.date).slice(8,10)+'.'+String(t.date).slice(5,7))}${w?' · '+esc(w):''} · <span class="tedit" ${ed} title="Натисни, щоб змінити опис">✎ опис</span></span></span><span class="a" data-amt="${esc(t.id)}" data-v="${+t.amount||0}" title="Натисни, щоб змінити суму">${inc?'+':'−'}${fmt(+t.amount||0)} ✎</span><button data-del="${esc(t.id)}">×</button></div>`}).join(''):'<p class="note">Поки порожньо. Запиши першу витрату вище.</p>';
 }
 
 const edCatRow=c=>`<div class="ed" data-id="${esc(c.id)}" data-color="${esc(c.color)}"><input class="n" value="${esc(c.name)}" aria-label="Назва"><input class="p" type="number" min="0" value="${esc(c.plan||'')}" placeholder="0" aria-label="Ліміт"><select class="ty" aria-label="Тип">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${c.type===k?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="rm" aria-label="Видалити">×</button></div>`;
@@ -447,8 +451,15 @@ $('txs').addEventListener('click',async e=>{
   if(am&&!e.target.closest('input')){const id=am.dataset.amt,old=+am.dataset.v;am.innerHTML=`<input class="ein" type="number" inputmode="decimal" min="0" step="any" value="${old}" aria-label="Сума" style="width:7.5em">`;const inp=am.querySelector('input');inp.focus();inp.select();
     inp.onblur=async()=>{inp.onblur=null;const v=parseFloat(inp.value);if(v>0&&v!==old){await sb.from('tx').update({amount:v}).eq('id',id);await load()}else render()};
     inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur()}if(ev.key==='Escape'){inp.value=old;inp.blur()}};return}
+  const rc=e.target.closest('[data-recat]');
+  if(rc&&!e.target.closest('select')){const id=rc.dataset.recat,inc=rc.dataset.kind==='inc',cur=rc.dataset.cur;
+    rc.innerHTML=`<select class="ein" aria-label="${inc?'Джерело':'Категорія'}">${(inc?incs():cats()).map(c=>`<option value="${esc(c.id)}" ${c.id===cur?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
+    const s=rc.querySelector('select');s.focus();try{s.showPicker()}catch(er){}
+    s.onchange=async()=>{s.onblur=null;const v=s.value;if(v&&v!==cur){await sb.from('tx').update(inc?{src:v}:{cat:v}).eq('id',id);await load()}else render()};
+    s.onblur=()=>{setTimeout(()=>{if(document.activeElement!==s)render()},150)};
+    s.onkeydown=ev=>{if(ev.key==='Escape')render()};return}
   const ed=e.target.closest('[data-edit]');
-  if(ed&&!e.target.closest('input')){const id=ed.dataset.edit;ed.innerHTML=`<input class="ein" value="${esc(ed.dataset.note)}" placeholder="Опис, напр. звідки дохід" aria-label="Опис">`;const inp=ed.querySelector('input');inp.focus();
+  if(ed&&!e.target.closest('input')){const id=ed.dataset.edit;const box=ed.closest('.tn')||ed;box.innerHTML=`<input class="ein" value="${esc(ed.dataset.note)}" placeholder="Опис, напр. звідки дохід" aria-label="Опис">`;const inp=box.querySelector('input');inp.focus();
     inp.onblur=async()=>{inp.onblur=null;const v=inp.value.trim();if(v!==ed.dataset.note){await sb.from('tx').update({note:v}).eq('id',id);await load()}else render()};
     inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur()}};return}
   const b=e.target.closest('[data-del]');if(!b)return;
