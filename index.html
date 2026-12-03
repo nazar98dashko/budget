@@ -66,10 +66,21 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);b
 .amt{font-size:28px;font-weight:300;min-height:56px}
 .amtrow{display:flex;gap:8px;align-items:stretch}
 .amtrow .amt{flex:1;min-width:0}
-.mic{min-width:56px;font-size:22px;padding:0 12px}
-.mic.on{border-color:var(--pink);box-shadow:0 0 0 3px color-mix(in srgb,var(--pink) 35%,transparent);animation:micp 1s ease-in-out infinite}
+.mic{position:relative;display:flex;align-items:center;justify-content:center;min-width:56px;padding:0 12px;background:color-mix(in srgb,var(--sky) 16%,var(--panel));color:var(--sky);border:2px solid var(--sky);box-shadow:0 0 12px color-mix(in srgb,var(--sky) 35%,transparent);transition:background .2s,color .2s,border-color .2s;cursor:pointer}
+.mic[hidden]{display:none}
+.mic svg{width:26px;height:26px}
+.mic .i-stop{display:none}.mic.on .i-stop{display:block}.mic.on .i-mic{display:none}
+.mic.on{background:var(--pink);border-color:var(--pink);color:#fff;animation:micp 1.1s ease-out infinite}
+@keyframes micp{0%{box-shadow:0 0 0 0 color-mix(in srgb,var(--pink) 75%,transparent)}100%{box-shadow:0 0 0 20px color-mix(in srgb,var(--pink) 0%,transparent)}}
+.micfab{position:fixed;right:max(16px,env(safe-area-inset-right,0px));bottom:calc(88px + env(safe-area-inset-bottom,0px));width:60px;height:60px;min-width:0;padding:0;border-radius:50%;z-index:6}
+.micfab svg{width:28px;height:28px}
+.micfab:not(.on){animation:breathe 2.6s ease-in-out infinite}
+@keyframes breathe{50%{box-shadow:0 0 24px color-mix(in srgb,var(--sky) 65%,transparent)}}
+.vbub{position:fixed;right:calc(max(16px,env(safe-area-inset-right,0px)) + 72px);bottom:calc(92px + env(safe-area-inset-bottom,0px));max-width:min(68vw,360px);background:var(--panel);border:1px solid var(--pink);color:var(--ink);padding:10px 14px;border-radius:14px;font-size:15px;line-height:1.35;z-index:6;box-shadow:0 6px 20px rgba(0,0,0,.45)}
+.vbub[hidden]{display:none}
+@media(min-width:861px){.micfab{bottom:28px;right:28px}.vbub{bottom:34px;right:100px}}
+@media(prefers-reduced-motion:reduce){.mic,.micfab{animation:none!important}}
 .vbtn{min-height:30px;padding:0 14px;margin-left:6px;font-size:14px}
-@keyframes micp{50%{box-shadow:0 0 0 7px color-mix(in srgb,var(--pink) 10%,transparent)}}
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
 .chips button{min-height:38px;padding:0 12px;font-size:14px;display:flex;align-items:center;gap:6px}
 .chips button i{width:9px;height:9px;border-radius:2px}
@@ -182,7 +193,7 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
         <h2>Додати</h2>
         <div class="seg"><button id="kExp" aria-pressed="true">Витрата</button><button id="kInc" aria-pressed="false">Дохід</button></div>
         <form id="addf">
-          <div class="amtrow"><input id="amt" class="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0 ₴" aria-label="Сума"><button type="button" id="mic" class="mic" hidden aria-label="Сказати голосом" title="Сказати голосом, напр.: «250 на таксі»">🎙</button></div>
+          <div class="amtrow"><input id="amt" class="amt" type="number" inputmode="decimal" min="0" step="any" placeholder="0 ₴" aria-label="Сума"><button type="button" id="mic" class="mic" hidden aria-label="Сказати голосом" title="Сказати голосом, напр.: «250 на таксі»" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-mic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><rect class="i-stop" x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button></div>
           <div class="chips" id="chips"></div>
           <div class="row2" id="newRow" hidden><input id="newName" type="text" aria-label="Назва"><span style="display:flex;gap:6px"><button type="button" id="newAdd">Додати</button><button type="button" id="newCancel" aria-label="Скасувати">×</button></span></div>
           <div class="row2"><input id="note" type="text" placeholder="Коментар (необов'язково)" aria-label="Коментар"><input id="date" type="date" aria-label="Дата" style="width:auto"></div>
@@ -219,6 +230,8 @@ summary{cursor:pointer;font-size:20px;font-weight:600;padding:8px 0}
     <p><button type="button" id="keyNew">Згенерувати новий ключ</button></p>
   </div>
   <button class="fab" id="fab" type="button" aria-label="Додати запис">+</button>
+  <button class="mic micfab" id="micFab" type="button" hidden aria-label="Сказати голосом" aria-pressed="false" title="Сказати голосом"><svg viewBox="0 0 24 24" aria-hidden="true"><g class="i-mic" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></g><rect class="i-stop" x="7" y="7" width="10" height="10" rx="2" fill="currentColor"/></svg></button>
+  <div class="vbub" id="vbub" hidden role="status" aria-live="polite"></div>
   <div class="ov pay" id="pay" hidden role="dialog" aria-modal="true" aria-labelledby="payT"><div class="ovb">
     <div class="ovi">💳</div>
     <h2 id="payT">Нова оплата</h2>
@@ -392,14 +405,19 @@ function vApply(text){const low=text.toLowerCase();
   $('note').value=r.note;render();
   $('msg').textContent='Почув: «'+text+'». '+(r.amount?'':'Суму не розібрав, впиши. ')+(r.sel?'':(kind==='exp'?'Категорію не впізнав, вибери. ':'Джерело вибери. '))+'Перевір і натисни «Записати».'}
 (()=>{const SR=window.SpeechRecognition||window.webkitSpeechRecognition;if(!SR)return;
-  const b=$('mic');b.hidden=false;let rec=null;
-  b.onclick=()=>{if(rec){rec.stop();return}
+  const bs=[$('mic'),$('micFab')],bub=$('vbub');let rec=null,hideT=0;bs.forEach(b=>b.hidden=false);
+  const say=(t,keep)=>{clearTimeout(hideT);bub.textContent=t;bub.hidden=!t;$('msg').textContent=t;if(t&&!keep)hideT=setTimeout(()=>{if(!rec)bub.hidden=true},4000)};
+  const set=on=>{bs.forEach(b=>{b.classList.toggle('on',on);b.setAttribute('aria-pressed',on);b.setAttribute('aria-label',on?'Зупинити запис':'Сказати голосом')})};
+  const toggle=()=>{if(rec){rec.stop();return}
     rec=new SR();rec.lang='uk-UA';rec.interimResults=true;rec.continuous=false;rec.maxAlternatives=1;let fin='';
-    b.classList.add('on');$('msg').textContent='Слухаю… Напр.: «250 на таксі», «дохід 20000 зарплата», «прибери комуналку 2000», «виправ таксі на 300»';
-    rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;$('msg').textContent='🎙 '+t;if(e.results[e.results.length-1].isFinal)fin=t};
-    rec.onerror=e=>{$('msg').textContent=(e.error==='not-allowed'||e.error==='service-not-allowed')?'Дозволь мікрофон для цього сайту (значок біля адреси) і натисни 🎙 ще раз':e.error==='no-speech'?'Нічого не почув, натисни 🎙 і спробуй ще':'Мікрофон не спрацював ('+e.error+')'};
-    rec.onend=()=>{b.classList.remove('on');rec=null;if(fin.trim())vApply(fin.trim())};
-    try{rec.start()}catch(er){rec=null;b.classList.remove('on')}}})();
+    set(true);say('● Слухаю… Напр.: «250 на таксі», «прибери комуналку 2000», «виправ таксі на 300»',true);
+    rec.onresult=e=>{let t='';for(const x of e.results)t+=x[0].transcript;say('● '+t,true);if(e.results[e.results.length-1].isFinal)fin=t};
+    rec.onerror=e=>{say((e.error==='not-allowed'||e.error==='service-not-allowed')?'Дозволь мікрофон для цього сайту (значок біля адреси) і натисни ще раз':e.error==='no-speech'?'Нічого не почув, натисни і спробуй ще':'Мікрофон не спрацював ('+e.error+')')};
+    rec.onend=()=>{set(false);rec=null;const f=fin.trim();
+      if(f){bub.hidden=true;vApply(f);$('addf').scrollIntoView({behavior:'smooth',block:'center'})}
+      else if(!bub.hidden)say(bub.textContent.startsWith('●')?'Нічого не почув, натисни і спробуй ще':bub.textContent)};
+    try{rec.start()}catch(er){rec=null;set(false)}};
+  bs.forEach(b=>b.onclick=toggle)})();
 let ovShown=[],sessionEmail='';
 const pickW=a=>a[Math.floor(Math.random()*a.length)];
 let paySel=null;
