@@ -93,7 +93,8 @@ input,select{font:inherit;font-size:16px;color:var(--ink);background:var(--bg);b
 .tx i{width:10px;height:10px;border-radius:2px}
 .tx .d{color:var(--soft);font-size:13px}
 .tx .a{font-variant-numeric:tabular-nums;white-space:nowrap}
-.tcat,.tnote,.tedit,.tx .a{cursor:pointer}
+.tcat,.tnote,.tedit,.tdate,.tx .a{cursor:pointer}
+.tdate:hover{color:var(--sky)}
 .tcat:hover,.tnote:hover,.tedit:hover,.tx .a:hover{color:var(--sky)}
 .tcat select{min-height:34px;max-width:100%}
 .ein{min-height:36px;font-size:15px}
@@ -319,7 +320,7 @@ function render(){
     const ed=`data-edit="${esc(t.id)}" data-note="${esc(t.note||'')}"`;
     const cs=`<span class="tcat" data-recat="${esc(t.id)}" data-kind="${esc(t.kind)}" data-cur="${esc(inc?t.src:t.cat)}" title="Натисни, щоб перенести в іншу категорію">${esc(c.name)} ▾</span>`;
     const ns=t.note?`<span class="note tnote" ${ed} title="Натисни, щоб змінити опис">${esc(t.note)}</span>`:'';
-    return `<div class="tx"><i style="background:${inc?'var(--ok)':esc(c.color)}"></i><span class="tn">${inc?`${ns}${ns?' ':''}${cs}`:`${cs}${ns?' ':''}${ns}`}<br><span class="d">${esc(String(t.date).slice(8,10)+'.'+String(t.date).slice(5,7))}${w?' · '+esc(w):''} · <span class="tedit" ${ed} title="Натисни, щоб змінити опис">✎ опис</span></span></span><span class="a" data-amt="${esc(t.id)}" data-v="${+t.amount||0}" title="Натисни, щоб змінити суму">${inc?'+':'−'}${fmt(+t.amount||0)} ✎</span><button data-del="${esc(t.id)}">×</button></div>`}).join(''):'<p class="note">Поки порожньо. Запиши першу витрату вище.</p>';
+    return `<div class="tx"><i style="background:${inc?'var(--ok)':esc(c.color)}"></i><span class="tn">${inc?`${ns}${ns?' ':''}${cs}`:`${cs}${ns?' ':''}${ns}`}<br><span class="d"><span class="tdate" data-tdate="${esc(t.id)}" data-v="${esc(String(t.date).slice(0,10))}" title="Натисни, щоб змінити дату">📅 ${esc(String(t.date).slice(8,10)+'.'+String(t.date).slice(5,7))}</span>${w?' · '+esc(w):''} · <span class="tedit" ${ed} title="Натисни, щоб змінити опис">✎ опис</span></span></span><span class="a" data-amt="${esc(t.id)}" data-v="${+t.amount||0}" title="Натисни, щоб змінити суму">${inc?'+':'−'}${fmt(+t.amount||0)} ✎</span><button data-del="${esc(t.id)}">×</button></div>`}).join(''):'<p class="note">Поки порожньо. Запиши першу витрату вище.</p>';
 }
 
 const edCatRow=c=>`<div class="ed" data-id="${esc(c.id)}" data-color="${esc(c.color)}"><input class="n" value="${esc(c.name)}" aria-label="Назва"><input class="p" type="number" min="0" value="${esc(c.plan||'')}" placeholder="0" aria-label="Ліміт"><select class="ty" aria-label="Тип">${Object.entries(TYPES).map(([k,v])=>`<option value="${k}" ${c.type===k?'selected':''}>${v}</option>`).join('')}</select><button type="button" class="rm" aria-label="Видалити">×</button></div>`;
@@ -417,7 +418,7 @@ const vType=low=>/потреб/.test(low)?'need':/відклад/.test(low)?'sav
 function vCmd(text,low){if(!plan)return false;const heard='Почув: «'+text+'». ',msg=w=>{$('msg').textContent=heard+w;return true},P=()=>JSON.parse(JSON.stringify(plan));
   const done=async(p,w)=>{try{await savePlanData(p);msg(w)}catch(e){msg('Не вдалося зберегти, спробуй ще раз')}return true};
   let m;
-  if(/(що ти вмієш|що вмієш|допомог|команди|підказк)/.test(low))return msg('Можна: «250 на таксі» · «дохід 20000 зарплата» · «прибери комуналку 2000» · «виправ таксі на 300» · «додай категорію собачка» · «додай категорію собачка ліміт 1500» · «перейменуй собачка на тварини» · «видали категорію собачка» · «ліміт на транспорт 2000» · «зніми ліміт з транспорту» · «зроби собачку потребою» · «перенеси мегамаркет в задоволення» · «зміни опис мегамаркет на продукти» · «додай джерело доходу фріланс» · «наступний / попередній місяць»');
+  if(/(що ти вмієш|що вмієш|допомог|команди|підказк)/.test(low))return msg('Можна: «250 на таксі» · «дохід 20000 зарплата» · «прибери комуналку 2000» · «виправ таксі на 300» · «додай категорію собачка» · «додай категорію собачка ліміт 1500» · «перейменуй собачка на тварини» · «видали категорію собачка» · «ліміт на транспорт 2000» · «зніми ліміт з транспорту» · «зроби собачку потребою» · «перенеси мегамаркет в задоволення» · «зміни опис мегамаркет на продукти» · «зміни дату доставки води на 4 грудня» · «додай джерело доходу фріланс» · «наступний / попередній місяць»');
   if((m=low.match(/(наступн|попередн|минул)[а-яіїєґ]*\s+місяц/))){$(m[1]==='наступн'?'next':'prev').click();return msg('Перемкнув місяць.')}
   // перейменування
   if((m=text.match(/(?:перейменуй|перейменувати|переназви)\s+(?:категорію\s+|джерело\s+(?:доходу\s+)?)?(.+?)\s+на\s+(.+)$/i))){
@@ -447,6 +448,15 @@ function vCmd(text,low){if(!plan)return false;const heard='Почув: «'+text+
     const p=P(),it=p.categories.find(x=>x.id===c.id);
     if(/(зніми|прибер|видали|скинь|обнули|забер)/.test(low)){it.plan=0;return done(p,'Зняв ліміт з «'+c.name+'».')}
     const a=vParse(text).amount;if(!a)return msg('Не почув суму ліміту.');it.plan=a;return done(p,'Ліміт «'+c.name+'»: '+fmt(a)+'.')}
+  // зміна дати запису: «зміни дату доставки води на 4 грудня» / «на 4.12» / «на вчора»
+  if((m=text.match(/(?:зміни|змінити|постав|поміняй|виправ)\s+дату\s+(?:у\s+|в\s+|для\s+)?(.+?)\s+на\s+(.+)$/i))){
+    const t=vTx(m[1]);if(!t)return msg('Не знайшов такого запису цього місяця.');
+    const dl=m[2].toLowerCase(),MN=['січ','лют','бер','кві','тра','чер','лип','сер','вер','жов','лис','гру'];let d=null;
+    if(/сьогодні/.test(dl))d=new Date();else if(/позавчора/.test(dl)){d=new Date();d.setDate(d.getDate()-2)}else if(/вчора/.test(dl)){d=new Date();d.setDate(d.getDate()-1)}
+    else{const dm=dl.match(/(\d{1,2})(?:\s*[.\/-]\s*(\d{1,2})|\s+([а-яіїєґ]+))?/);if(dm){const [y,mo]=String(t.date).split('-').map(Number);let mm=mo;
+      if(dm[2])mm=+dm[2];else if(dm[3]){const k=MN.findIndex(p=>dm[3].startsWith(p));if(k>=0)mm=k+1}d=new Date(y,mm-1,+dm[1])}}
+    if(!d||isNaN(d))return msg('Не зрозумів дату. Скажи, напр.: «зміни дату доставки води на 4 грудня».');
+    const nv=iso(d);vAsk(heard+'Змінити дату '+vDesc(t)+' на '+nv.slice(8,10)+'.'+nv.slice(5,7)+'?',()=>sb.from('tx').update({date:nv}).eq('id',t.id));return true}
   // зміна опису запису
   if((m=text.match(/(?:зміни|змінити|виправ|поміняй|постав|напиши)\s+(?:опис|коментар)\s+(?:у\s+|в\s+|до\s+)?(.+?)\s+на\s+(.+)$/i))){
     const t=vTx(m[1]);if(!t)return msg('Не знайшов такого запису цього місяця.');const nn=vClean(m[2]);
@@ -600,6 +610,12 @@ $('txs').addEventListener('click',async e=>{
   if(am&&!e.target.closest('input')){const id=am.dataset.amt,old=+am.dataset.v;am.innerHTML=`<input class="ein" type="number" inputmode="decimal" min="0" step="any" value="${old}" aria-label="Сума" style="width:7.5em">`;const inp=am.querySelector('input');inp.focus();inp.select();
     inp.onblur=async()=>{inp.onblur=null;const v=parseFloat(inp.value);if(v>0&&v!==old){await sb.from('tx').update({amount:v}).eq('id',id);await load()}else render()};
     inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();inp.blur()}if(ev.key==='Escape'){inp.value=old;inp.blur()}};return}
+  const td=e.target.closest('[data-tdate]');
+  if(td&&!e.target.closest('input')){const id=td.dataset.tdate,old=td.dataset.v;td.innerHTML=`<input class="ein" type="date" value="${esc(old)}" aria-label="Дата" style="width:auto;min-height:32px">`;
+    const inp=td.querySelector('input');inp.focus();try{inp.showPicker()}catch(er){}
+    const fin=async()=>{inp.onblur=inp.onchange=null;const v=inp.value;if(v&&v!==old){await sb.from('tx').update({date:v}).eq('id',id);await load()}else render()};
+    inp.onchange=fin;inp.onblur=()=>setTimeout(()=>{if(document.activeElement!==inp&&inp.onblur)fin()},200);
+    inp.onkeydown=ev=>{if(ev.key==='Enter'){ev.preventDefault();fin()}if(ev.key==='Escape'){inp.value=old;fin()}};return}
   const rc=e.target.closest('[data-recat]');
   if(rc&&!e.target.closest('select')){const id=rc.dataset.recat,inc=rc.dataset.kind==='inc',cur=rc.dataset.cur;
     rc.innerHTML=`<select class="ein" aria-label="${inc?'Джерело':'Категорія'}">${(inc?incs():cats()).map(c=>`<option value="${esc(c.id)}" ${c.id===cur?'selected':''}>${esc(c.name)}</option>`).join('')}</select>`;
